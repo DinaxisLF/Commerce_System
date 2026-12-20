@@ -7,6 +7,7 @@ import com.dinaxis.ttbackend.model.dto.OpenSessionRequestDTO;
 import com.dinaxis.ttbackend.repository.CashSessionRepository;
 import com.dinaxis.ttbackend.repository.MoneyTransactionRepository;
 import com.dinaxis.ttbackend.repository.OrderRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,13 +32,20 @@ class CashSessionServiceTest {
     @InjectMocks CashSessionService cashSessionService;
 
     CashSession session;
+    AppUser admin;
 
     @BeforeEach
     void setUp() {
+        admin = TestAuth.loginAs(1, "admin", Role.ADMIN);
         session = new CashSession();
         session.setId(1);
         session.setOpeningCash(new BigDecimal("500.00"));
         lenient().when(cashSessionRepository.save(any(CashSession.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @AfterEach
+    void logout() {
+        TestAuth.logout();
     }
 
     private void sessionIsOpen() {
@@ -80,6 +88,7 @@ class CashSessionServiceTest {
         when(cashSessionRepository.findFirstByStatus(CashSessionStatus.OPEN)).thenReturn(Optional.empty());
         CashSessionResponseDTO res = cashSessionService.open(new OpenSessionRequestDTO(new BigDecimal("300.00")));
         assertEquals(CashSessionStatus.OPEN, res.getStatus());
+        assertEquals("admin", res.getOpenedBy());
         assertEquals(0, new BigDecimal("300.00").compareTo(res.getExpectedCash()));
     }
 
@@ -117,6 +126,7 @@ class CashSessionServiceTest {
         assertEquals(0, new BigDecimal("655.00").compareTo(session.getExpectedCash()));
         assertEquals(0, new BigDecimal("-5.00").compareTo(res.getDifference()));
         assertEquals("short 5", res.getNotes());
+        assertSame(admin, session.getClosedBy());
     }
 
     @Test

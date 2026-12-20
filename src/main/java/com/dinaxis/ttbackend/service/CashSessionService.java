@@ -7,6 +7,7 @@ import com.dinaxis.ttbackend.model.dto.OpenSessionRequestDTO;
 import com.dinaxis.ttbackend.repository.CashSessionRepository;
 import com.dinaxis.ttbackend.repository.MoneyTransactionRepository;
 import com.dinaxis.ttbackend.repository.OrderRepository;
+import com.dinaxis.ttbackend.security.CurrentUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class CashSessionService {
             throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "A cash session is already open, close it first");
         }
         CashSession session = new CashSession();
+        session.setOpenedBy(CurrentUser.get());
         session.setOpeningCash(request.getOpeningCash());
         return toResponse(cashSessionRepository.save(session));
     }
@@ -61,6 +63,7 @@ public class CashSessionService {
         }
         BigDecimal expected = expectedCash(session, moneyTransactionRepository.findBySession(session));
         session.setStatus(CashSessionStatus.CLOSED);
+        session.setClosedBy(CurrentUser.get());
         session.setClosedAt(new Timestamp(System.currentTimeMillis()));
         session.setExpectedCash(expected);
         session.setCountedCash(request.getCountedCash());
@@ -115,6 +118,8 @@ public class CashSessionService {
         dto.setCountedCash(session.getCountedCash());
         dto.setDifference(session.getDifference());
         dto.setNotes(session.getNotes());
+        dto.setOpenedBy(session.getOpenedBy() == null ? null : session.getOpenedBy().getUsername());
+        dto.setClosedBy(session.getClosedBy() == null ? null : session.getClosedBy().getUsername());
         return dto;
     }
 }

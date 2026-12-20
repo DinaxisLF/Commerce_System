@@ -53,6 +53,13 @@ public class MoneyTransaction {
     @EqualsAndHashCode.Exclude
     private CashSession session;
 
+    // Who completed the sub-order (sales) or registered the outcome.
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "created_by", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private AppUser createdBy;
+
     @Column(nullable = false, name = "created_at")
     private Timestamp createAt = new Timestamp(System.currentTimeMillis());
 

@@ -25,4 +25,6 @@ public class CashSessionResponseDTO {
     private BigDecimal countedCash;
     private BigDecimal difference;
     private String notes;
+    private String openedBy;
+    private String closedBy;
 }

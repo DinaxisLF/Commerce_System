@@ -5,6 +5,7 @@ import com.dinaxis.ttbackend.model.dto.*;
 import com.dinaxis.ttbackend.repository.MoneyTransactionRepository;
 import com.dinaxis.ttbackend.repository.OrderRepository;
 import com.dinaxis.ttbackend.repository.ProductRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,12 +33,14 @@ class OrderServiceTest {
     @InjectMocks OrderService orderService;
 
     CashSession session = new CashSession();
+    AppUser cashier;
     Product torta;
     Order order;
     SubOrder sub1, sub2;
 
     @BeforeEach
     void setUp() {
+        cashier = TestAuth.loginAs(2, "maria", Role.CASHIER);
         torta = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true);
         order = new Order();
         order.setId(1);
@@ -48,6 +51,11 @@ class OrderServiceTest {
         order.setTotalAmount(new BigDecimal("255.00"));
         lenient().when(orderRepository.findById(1)).thenReturn(Optional.of(order)); // createOrder tests don't look orders up
         lenient().when(cashSessionService.requireOpen()).thenReturn(session);
+    }
+
+    @AfterEach
+    void logout() {
+        TestAuth.logout();
     }
 
     private SubOrder subOrder(int id, int qty) {
@@ -148,6 +156,7 @@ class OrderServiceTest {
         assertEquals(0, new BigDecimal("170.00").compareTo(sale.getValue().getAmount()));
         assertSame(sub1, sale.getValue().getSubOrder());
         assertSame(session, sale.getValue().getSession());
+        assertSame(cashier, sale.getValue().getCreatedBy());
 
         assertEquals(OrderStatus.COMPLETED, res.getStatus());
         assertEquals(0, new BigDecimal("30.00").compareTo(res.getChange()));
@@ -215,6 +224,7 @@ class OrderServiceTest {
         ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
         verify(orderRepository).save(saved.capture());
         assertSame(session, saved.getValue().getSession());
+        assertSame(cashier, saved.getValue().getCreatedBy());
     }
 
     @Test

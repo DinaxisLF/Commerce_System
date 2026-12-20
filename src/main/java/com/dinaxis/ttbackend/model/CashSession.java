@@ -43,4 +43,17 @@ public class CashSession {
     private BigDecimal difference;
 
     private String notes;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "opened_by", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private AppUser openedBy;
+
+    // Set when the session is closed.
+    @ManyToOne
+    @JoinColumn(name = "closed_by")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private AppUser closedBy;
 }

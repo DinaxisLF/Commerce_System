@@ -4,6 +4,8 @@ import com.dinaxis.ttbackend.model.*;
 import com.dinaxis.ttbackend.model.dto.OutcomeRequestDTO;
 import com.dinaxis.ttbackend.model.dto.TransactionResponseDTO;
 import com.dinaxis.ttbackend.repository.MoneyTransactionRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -27,6 +29,18 @@ class TransactionServiceTest {
     @Mock CashSessionService cashSessionService;
     @InjectMocks TransactionService transactionService;
 
+    AppUser admin;
+
+    @BeforeEach
+    void setUp() {
+        admin = TestAuth.loginAs(1, "admin", Role.ADMIN);
+    }
+
+    @AfterEach
+    void logout() {
+        TestAuth.logout();
+    }
+
     private OutcomeRequestDTO outcome(TransactionCategory category, PaymentMethod method) {
         return new OutcomeRequestDTO(category, new BigDecimal("350.00"), method, "  Bolillos y chile  ");
     }
@@ -46,6 +60,8 @@ class TransactionServiceTest {
         assertEquals("Bolillos y chile", saved.getValue().getDescription());
         assertNull(saved.getValue().getSubOrder());
         assertSame(session, saved.getValue().getSession());
+        assertSame(admin, saved.getValue().getCreatedBy());
+        assertEquals("admin", res.getCreatedBy());
         assertEquals(TransactionCategory.SUPPLIES, res.getCategory());
     }
 

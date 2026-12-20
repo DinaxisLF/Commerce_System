@@ -5,6 +5,7 @@ import com.dinaxis.ttbackend.model.dto.*;
 import com.dinaxis.ttbackend.repository.MoneyTransactionRepository;
 import com.dinaxis.ttbackend.repository.OrderRepository;
 import com.dinaxis.ttbackend.repository.ProductRepository;
+import com.dinaxis.ttbackend.security.CurrentUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class OrderService {
     public OrderResponseDTO createOrder(OrderRequestDTO newOrder) {
         Order order = new Order();
         order.setSession(cashSessionService.requireOpen());
+        order.setCreatedBy(CurrentUser.get());
         BigDecimal grandTotal = BigDecimal.ZERO;
 
         for(SubOrderDTO subOrder : newOrder.getSubOrders()){
@@ -91,6 +93,7 @@ public class OrderService {
         detail.setTotalAmount(order.getTotalAmount());
         detail.setStatus(order.getStatus());
         detail.setCreatedAt(order.getCreateAt());
+        detail.setCreatedBy(order.getCreatedBy() == null ? null : order.getCreatedBy().getUsername());
         detail.setSubOrders(order.getSubOrders().stream().map(this::toSubOrderResponse).toList());
         return detail;
     }
@@ -176,6 +179,7 @@ public class OrderService {
         sale.setPaymentMethod(method);
         sale.setSubOrder(subOrder);
         sale.setSession(cashSessionService.requireOpen()); // money only enters an open register
+        sale.setCreatedBy(CurrentUser.get());
         sale.setDescription("Sale: order " + subOrder.getOrder().getId() + ", sub-order " + subOrder.getId());
         moneyTransactionRepository.save(sale);
     }

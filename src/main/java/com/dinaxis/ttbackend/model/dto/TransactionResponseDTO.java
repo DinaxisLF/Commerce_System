@@ -24,4 +24,5 @@ public class TransactionResponseDTO {
     private Timestamp createdAt;
     // Set for sales, null for outcomes.
     private Integer subOrderId;
+    private String createdBy;
 }

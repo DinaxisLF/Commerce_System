@@ -16,5 +16,6 @@ public class OrderSummaryDTO {
     private BigDecimal totalAmount;
     private OrderStatus status;
     private Timestamp createdAt;
+    private String createdBy;
     private List<SubOrderResponseDTO> subOrders;
 }

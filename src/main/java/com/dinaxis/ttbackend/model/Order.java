@@ -37,6 +37,12 @@ public class Order {
     @EqualsAndHashCode.Exclude
     private CashSession session;
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "created_by", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private AppUser createdBy;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SubOrder> subOrders = new ArrayList<>();
 
