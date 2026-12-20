@@ -8,6 +8,7 @@ import com.dinaxis.ttbackend.model.dto.StockAdjustmentRequestDTO;
 import com.dinaxis.ttbackend.model.dto.StockMovementResponseDTO;
 import com.dinaxis.ttbackend.repository.ProductRepository;
 import com.dinaxis.ttbackend.repository.StockMovementRepository;
+import com.dinaxis.ttbackend.security.CurrentUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -86,6 +87,7 @@ public class InventoryService {
         movement.setReason(reason);
         movement.setNote(note);
         movement.setSubOrder(subOrder);
+        movement.setCreatedBy(CurrentUser.get());
         return stockMovementRepository.save(movement);
     }
 
@@ -97,6 +99,7 @@ public class InventoryService {
     private StockMovementResponseDTO toResponse(StockMovement m){
         SubOrder sub = m.getSubOrder();
         return new StockMovementResponseDTO(m.getId(), m.getProduct().getId(), m.getProduct().getName(), m.getDelta(),
-                m.getReason(), m.getNote(), sub == null ? null : sub.getOrder().getId(), sub == null ? null : sub.getId(), m.getCreateAt());
+                m.getReason(), m.getNote(), sub == null ? null : sub.getOrder().getId(), sub == null ? null : sub.getId(), m.getCreateAt(),
+                m.getCreatedBy() == null ? null : m.getCreatedBy().getUsername());
     }
 }

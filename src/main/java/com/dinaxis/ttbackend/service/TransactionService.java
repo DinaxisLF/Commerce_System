@@ -4,6 +4,7 @@ import com.dinaxis.ttbackend.model.*;
 import com.dinaxis.ttbackend.model.dto.OutcomeRequestDTO;
 import com.dinaxis.ttbackend.model.dto.TransactionResponseDTO;
 import com.dinaxis.ttbackend.repository.MoneyTransactionRepository;
+import com.dinaxis.ttbackend.security.CurrentUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ public class TransactionService {
         }
         MoneyTransaction outcome = new MoneyTransaction();
         outcome.setSession(cashSessionService.requireOpen());
+        outcome.setCreatedBy(CurrentUser.get());
         outcome.setType(TransactionType.OUT);
         outcome.setCategory(request.getCategory());
         outcome.setAmount(request.getAmount());
@@ -67,6 +69,7 @@ public class TransactionService {
 
     private TransactionResponseDTO toResponse(MoneyTransaction t){
         return new TransactionResponseDTO(t.getId(), t.getType(), t.getCategory(), t.getAmount(), t.getPaymentMethod(),
-                t.getDescription(), t.getCreateAt(), t.getSubOrder() == null ? null : t.getSubOrder().getId());
+                t.getDescription(), t.getCreateAt(), t.getSubOrder() == null ? null : t.getSubOrder().getId(),
+                t.getCreatedBy() == null ? null : t.getCreatedBy().getUsername());
     }
 }

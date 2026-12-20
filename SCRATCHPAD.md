@@ -2,6 +2,42 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## feature/auth (2026-12-20)
+- **Login:** `POST /auth/login {username, password}` returns `{token, username, role, expiresAt}`. It's the only public endpoint; everything else needs `Authorization: Bearer <token>`.
+  - Stateless HS256 JWT built with Spring Security's own Nimbus support (no third-party JWT library). It expires after 12h (`JWT_EXPIRATION_HOURS`).
+  - The user is reloaded on every request, so deactivating a user or changing a role applies immediately. The role comes from the DB, and the token's `role` claim is only for the frontend.
+  - Unknown user, wrong password and inactive user all return the same 401.
+- **Users:** new `AppUser` entity (`app_users`): username, BCrypt hash, role ADMIN/CASHIER, active.
+  - `POST /users`, `GET /users` and `PATCH /users/{id} {password?, role?, active?}` are ADMIN only. Deactivating is the delete. An admin can't deactivate or demote themselves.
+  - On startup, if `app_users` is empty, the first ADMIN is created from `ADMIN_USERNAME`/`ADMIN_PASSWORD`. The app refuses to start if they're missing while the table is empty.
+- **Permissions:**
+  - ADMIN only:
+    - sessions: open, close, list, get by id
+    - `POST /transactions/outcomes`
+    - products: create, update, delete
+    - `/users`
+    - the new cancel endpoints
+  - CASHIER and ADMIN:
+    - orders: create and complete, sub-order payment
+    - `GET /sessions/current`
+    - stock adjustments, movements and low stock
+    - product and transaction reads
+  - 401 = missing, invalid or expired token, or a deactivated user. 403 = wrong role. Both return JSON `{status, message}`.
+- **API change:** canceling moved to `POST /orders/{id}/cancel` and `POST /orders/{id}/suborders/{subOrderId}/cancel` (ADMIN, no body). The status PATCH endpoints now only accept `COMPLETED` (400 otherwise).
+- **Audit:**
+  - `createdBy` on orders, money transactions and stock movements. `openedBy`/`closedBy` on cash sessions.
+  - Shown as a username in the order detail, transactions, movements and sessions.
+- **CORS:** allows `CORS_ORIGIN` (default `http://localhost:5173`, comma-separated for several).
+- **Config (.env):** `JWT_SECRET` (required, 32+ chars), `ADMIN_USERNAME`/`ADMIN_PASSWORD` (first run), optional `JWT_EXPIRATION_HOURS` and `CORS_ORIGIN`.
+- **DB:** new `app_users` table, and new non-null `created_by` FKs on `orders`, `money_transactions` and `stock_movements`, plus `opened_by` on `cash_sessions`. **Drop `sub_order_items`, `sub_orders`, `money_transactions`, `stock_movements`, `orders` and `cash_sessions` before starting.**
+- **Postman:**
+  - New **Auth** collection: the logins save the token to the global `{{token}}`, plus user management.
+  - SubOrders, Sessions, Transactions and Inventory now send bearer `{{token}}`. SubOrders uses the new cancel endpoints, including a new "Cancel Order" request.
+  - **Orders** and **Products** (hand-made) still need Authorization → Bearer Token `{{token}}` set at collection level. In Orders, "Update Order Status" now only accepts `status=COMPLETED`; to cancel, use SubOrders → "Cancel Order".
+- **Tests:** 62/62 pass with `./mvnw test -Dtest='*ServiceTest,*SecurityTest'`.
+  - New `AuthServiceTest` (4, real encoder/decoder), `UserServiceTest` (6) and `EndpointSecurityTest` (9, `@WebMvcTest` with the real filter chain).
+  - The existing service tests sign in a user with `TestAuth` and check the audit fields.
+
 ## feature/inventory (2026-12-20)
 - **Stock movement log:** new `StockMovement` entity (`stock_movements` table) records product, delta (+/−), reason, note, the linked sub-order (for SALE and CANCEL) and the date.
   - Reasons: SALE and CANCEL are automatic; RESTOCK, WASTE and ADJUSTMENT are manual.

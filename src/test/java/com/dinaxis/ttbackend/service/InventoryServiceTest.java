@@ -5,6 +5,7 @@ import com.dinaxis.ttbackend.model.dto.StockAdjustmentRequestDTO;
 import com.dinaxis.ttbackend.model.dto.StockMovementResponseDTO;
 import com.dinaxis.ttbackend.repository.ProductRepository;
 import com.dinaxis.ttbackend.repository.StockMovementRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,12 +30,19 @@ class InventoryServiceTest {
     @InjectMocks InventoryService inventoryService;
 
     Product torta;
+    AppUser cashier;
 
     @BeforeEach
     void setUp() {
+        cashier = TestAuth.loginAs(2, "maria", Role.CASHIER);
         torta = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true);
         lenient().when(productRepository.findById(1)).thenReturn(Optional.of(torta));
         lenient().when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @AfterEach
+    void logout() {
+        TestAuth.logout();
     }
 
     private StockMovement savedMovement() {
@@ -54,6 +62,7 @@ class InventoryServiceTest {
         assertEquals(-3, m.getDelta());
         assertEquals(StockMovementReason.SALE, m.getReason());
         assertSame(sub, m.getSubOrder());
+        assertSame(cashier, m.getCreatedBy());
         verify(productRepository, never()).save(any());
     }
 
@@ -124,7 +133,7 @@ class InventoryServiceTest {
         SubOrder sub = new SubOrder();
         sub.setId(3);
         order.addSubOrder(sub);
-        StockMovement sale = new StockMovement(1, torta, -2, StockMovementReason.SALE, null, sub, null);
+        StockMovement sale = new StockMovement(1, torta, -2, StockMovementReason.SALE, null, sub, cashier, null);
         when(stockMovementRepository.findByProductOrderByCreateAtDescIdDesc(torta)).thenReturn(List.of(sale));
 
         StockMovementResponseDTO res = inventoryService.getMovements(1).get(0);
@@ -132,6 +141,7 @@ class InventoryServiceTest {
         assertEquals(7, res.getOrderId());
         assertEquals(3, res.getSubOrderId());
         assertEquals("Torta ahogada", res.getProductName());
+        assertEquals("maria", res.getCreatedBy());
     }
 
     @Test

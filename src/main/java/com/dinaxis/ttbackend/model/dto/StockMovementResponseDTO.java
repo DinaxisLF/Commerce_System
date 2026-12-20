@@ -22,4 +22,5 @@ public class StockMovementResponseDTO {
     private Integer orderId;
     private Integer subOrderId;
     private Timestamp createdAt;
+    private String createdBy;
 }
