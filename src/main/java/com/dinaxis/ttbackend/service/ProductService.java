@@ -4,6 +4,7 @@ import com.dinaxis.ttbackend.model.Product;
 import com.dinaxis.ttbackend.repository.ProductRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -13,8 +14,17 @@ public class ProductService {
     @Autowired
     private ProductRepository productRepository;
 
+    @Autowired
+    private InventoryService inventoryService;
+
+    @Transactional
     public Product createProduct(Product newProduct){
-        return productRepository.save(newProduct);
+        if(newProduct.getStock() == null){
+            newProduct.setStock(0);
+        }
+        Product saved = productRepository.save(newProduct);
+        inventoryService.recordInitialStock(saved);
+        return saved;
     }
 
     public Product getProductById(int id){
@@ -31,20 +41,13 @@ public class ProductService {
                 existingProduct.setName(product.getName());
                 existingProduct.setCategory(product.getCategory());
                 existingProduct.setPrice(product.getPrice());
-                existingProduct.setStock(product.getStock());
+                // Stock is ignored here: it only changes through stock adjustments, so every change is logged.
                 if (product.getActive() != null) {
                     existingProduct.setActive(product.getActive());
                 }
                 return productRepository.save(existingProduct);
 
             }).orElse(null);
-    }
-
-    public Product updateProductStock(int id, int stock){
-        return productRepository.findById(id).map(existingProduct -> {
-            existingProduct.setStock(stock);
-            return productRepository.save(existingProduct);
-        }).orElse(null);
     }
 
     public boolean deleteProduct(int id){

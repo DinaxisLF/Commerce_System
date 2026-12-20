@@ -29,6 +29,9 @@ public class OrderService {
     @Autowired
     private CashSessionService cashSessionService;
 
+    @Autowired
+    private InventoryService inventoryService;
+
     @Transactional
     public OrderResponseDTO createOrder(OrderRequestDTO newOrder) {
         Order order = new Order();
@@ -45,10 +48,6 @@ public class OrderService {
 
                 if(!product.getActive()){
                     throw new HttpClientErrorException(HttpStatus.BAD_REQUEST,"Product not available: " + product.getName());
-                }
-                // Stock is checked and decremented in the database, so a concurrent order can't oversell. Throwing rolls back earlier items.
-                if(productRepository.decrementStock(product.getId(), item.getQuantity()) == 0){
-                    throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Product out of stock: " + product.getName());
                 }
 
                 SubOrderItems itemSub = new SubOrderItems();
@@ -67,6 +66,12 @@ public class OrderService {
 
         order.setTotalAmount(grandTotal);
         orderRepository.save(order);
+        // After the save so each movement can link its sub-order. Running out of stock throws and rolls back the whole order.
+        for(SubOrder subOrder : order.getSubOrders()){
+            for(SubOrderItems item : subOrder.getItems()){
+                inventoryService.change(item.getProduct(), -item.getQuantity(), StockMovementReason.SALE, null, subOrder);
+            }
+        }
         return toResponse(order);
     }
 
@@ -196,7 +201,7 @@ public class OrderService {
 
     private void restoreStock(SubOrder subOrder){
         for(SubOrderItems item : subOrder.getItems()){
-            productRepository.incrementStock(item.getProduct().getId(), item.getQuantity());
+            inventoryService.change(item.getProduct(), item.getQuantity(), StockMovementReason.CANCEL, null, subOrder);
         }
     }
 

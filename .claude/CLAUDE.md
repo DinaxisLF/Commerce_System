@@ -32,7 +32,7 @@ Layered: `controller` → `service` → `repository` (Spring Data JPA), with `mo
   - An order completes only when every non-canceled sub-order is `COMPLETED`, and at least one is.
   - Canceling a sub-order restores its stock and subtracts its subtotal from the order total.
   - Canceling an order restores stock for every sub-order not already canceled.
-- **Stock:** decremented in `createOrder` and restored in `restoreStock`. Products are soft-deleted (`active=false`) because sold items reference them.
+- **Stock:** only `InventoryService.change` modifies it: an atomic conditional UPDATE (no overselling) plus a `StockMovement` log row. Orders log SALE/CANCEL; manual changes go through `POST /products/{id}/stock-adjustments`. Products are soft-deleted (`active=false`) because sold items reference them.
 - **Money:** `BigDecimal` with `@Column(precision = 10, scale = 2)`. Enums are stored with `@Enumerated(EnumType.STRING)`.
 - **Tests:** Mockito unit tests of services (`@ExtendWith(MockitoExtension.class)`, `@InjectMocks`), with entities built in memory. See `src/test/.../service/OrderServiceTest.java`.
 

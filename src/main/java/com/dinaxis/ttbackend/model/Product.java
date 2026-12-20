@@ -29,10 +29,10 @@ public class Product {
     @NotNull
     @DecimalMin(value = "0.01", message = "Price must be greater than zero")
     private BigDecimal price;
+    // Optional on create (defaults to 0), ignored on update: use stock adjustments.
     @Column(nullable = false)
-    @NotNull
     @Min(value = 0, message = "Stock must be non-negative")
-    private Integer stock;
+    private Integer stock = 0;
     @Column(name = "is_active")
     private Boolean active = true;
 

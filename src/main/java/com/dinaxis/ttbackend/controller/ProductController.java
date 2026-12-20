@@ -59,21 +59,6 @@ public class ProductController {
         }
     }
 
-    @PutMapping("/products/stock/{id}/{stock}")
-    public ResponseEntity<Product> updateProductStock(@PathVariable int id, @PathVariable int stock ) {
-
-        if (stock < 0) {
-            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
-        } else {
-            if (productService.getProductById(id) != null) {
-                Product modifiedProduct = productService.updateProductStock(id, stock);
-                return new ResponseEntity<>(modifiedProduct, HttpStatus.OK);
-            } else {
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
-        }
-    }
-
     @DeleteMapping("/products/{id}")
     public ResponseEntity<String> deleteProduct(@PathVariable int id){
         Product product = productService.getProductById(id);
