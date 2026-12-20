@@ -28,6 +28,7 @@ class OrderServiceTest {
     @Mock ProductRepository productRepository;
     @Mock MoneyTransactionRepository moneyTransactionRepository;
     @Mock CashSessionService cashSessionService;
+    @Mock InventoryService inventoryService;
     @InjectMocks OrderService orderService;
 
     CashSession session = new CashSession();
@@ -87,7 +88,7 @@ class OrderServiceTest {
     @Test
     void cancelingSubOrderRestoresStockAndLowersTotal() {
         orderService.updateSubOrderStatus(1, 1, req("CANCELED", null, null));
-        verify(productRepository).incrementStock(1, 2);
+        verify(inventoryService).change(torta, 2, StockMovementReason.CANCEL, null, sub1);
         assertEquals(0, new BigDecimal("85.00").compareTo(order.getTotalAmount()));
         assertEquals(OrderStatus.CANCELED, sub1.getStatus());
     }
@@ -96,8 +97,8 @@ class OrderServiceTest {
     void cancelingOrderRestoresStockOfNonCanceledSubOrdersOnly() {
         sub1.setStatus(OrderStatus.CANCELED); // its stock was already restored when it was canceled
         orderService.updateOrderStatus(1, "CANCELED");
-        verify(productRepository).incrementStock(1, 1); // sub2 only
-        verify(productRepository, never()).incrementStock(1, 2);
+        verify(inventoryService).change(torta, 1, StockMovementReason.CANCEL, null, sub2); // sub2 only
+        verify(inventoryService, never()).change(torta, 2, StockMovementReason.CANCEL, null, sub1);
         assertEquals(OrderStatus.CANCELED, sub2.getStatus());
     }
 
@@ -164,7 +165,7 @@ class OrderServiceTest {
     void orderWithPaidSubOrderCannotBeCanceled() {
         sub1.setStatus(OrderStatus.COMPLETED);
         assertThrows(HttpClientErrorException.class, () -> orderService.updateOrderStatus(1, "CANCELED"));
-        verify(productRepository, never()).incrementStock(anyInt(), anyInt());
+        verifyNoInteractions(inventoryService);
         assertEquals(OrderStatus.PENDING, order.getStatus());
     }
 
@@ -183,32 +184,32 @@ class OrderServiceTest {
     }
 
     @Test
-    void createOrderDecrementsStockAtomically() {
+    void createOrderTakesStockAsSaleLinkedToSubOrder() {
         when(productRepository.findById(1)).thenReturn(Optional.of(torta));
-        when(productRepository.decrementStock(1, 3)).thenReturn(1);
 
         OrderResponseDTO res = orderService.createOrder(orderOf(1, 3));
 
-        verify(productRepository).decrementStock(1, 3);
+        ArgumentCaptor<SubOrder> sub = ArgumentCaptor.forClass(SubOrder.class);
+        verify(inventoryService).change(eq(torta), eq(-3), eq(StockMovementReason.SALE), isNull(), sub.capture());
+        assertEquals("Sara", sub.getValue().getCustomerName());
         verify(productRepository, never()).save(any());
         assertEquals(0, new BigDecimal("255.00").compareTo(res.getTotalAmount()));
     }
 
     @Test
     void createOrderFailsWhenAnotherOrderTookTheStock() {
-        // In-memory stock says 10, but the database update matched no row: a concurrent order got there first.
+        // The inventory's atomic update matched no row: a concurrent order got there first. The exception rolls the order back.
         when(productRepository.findById(1)).thenReturn(Optional.of(torta));
-        when(productRepository.decrementStock(1, 3)).thenReturn(0);
+        when(inventoryService.change(any(), anyInt(), any(), any(), any()))
+                .thenThrow(new HttpClientErrorException(org.springframework.http.HttpStatus.BAD_REQUEST, "Not enough stock for: Torta ahogada"));
 
         HttpClientErrorException ex = assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 3)));
         assertEquals(400, ex.getStatusCode().value());
-        verify(orderRepository, never()).save(any());
     }
 
     @Test
     void createOrderAttachesOpenSession() {
         when(productRepository.findById(1)).thenReturn(Optional.of(torta));
-        when(productRepository.decrementStock(1, 1)).thenReturn(1);
         orderService.createOrder(orderOf(1, 1));
 
         ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
@@ -220,7 +221,7 @@ class OrderServiceTest {
     void createOrderFailsWithoutOpenSession() {
         when(cashSessionService.requireOpen()).thenThrow(new HttpClientErrorException(org.springframework.http.HttpStatus.BAD_REQUEST, "No open cash session"));
         assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 1)));
-        verify(productRepository, never()).decrementStock(anyInt(), anyInt());
+        verifyNoInteractions(inventoryService);
         verify(orderRepository, never()).save(any());
     }
 
@@ -229,6 +230,6 @@ class OrderServiceTest {
         torta.setActive(false);
         when(productRepository.findById(1)).thenReturn(Optional.of(torta));
         assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 1)));
-        verify(productRepository, never()).decrementStock(anyInt(), anyInt());
+        verifyNoInteractions(inventoryService);
     }
 }

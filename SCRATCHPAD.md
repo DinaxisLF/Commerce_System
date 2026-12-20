@@ -2,6 +2,26 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## feature/inventory (2026-12-20)
+- **Stock movement log:** new `StockMovement` entity (`stock_movements` table) records product, delta (+/−), reason, note, the linked sub-order (for SALE and CANCEL) and the date.
+  - Reasons: SALE and CANCEL are automatic; RESTOCK, WASTE and ADJUSTMENT are manual.
+- **`InventoryService.change` is the only code that changes stock:** an atomic DB update (the overselling protection from feature/transactions) plus a log row. Stock can never go below zero.
+  - `createOrder` logs a SALE per item after saving the order. Running out of stock still rolls back the whole order.
+  - Canceling a sub-order or order logs CANCEL.
+  - Creating a product with stock > 0 logs a RESTOCK "Initial stock". `stock` is now optional on create and defaults to 0.
+- **API:**
+  - New `POST /products/{id}/stock-adjustments {delta, reason, note?}` (201).
+    - RESTOCK must be positive, WASTE negative, ADJUSTMENT either way, and delta can't be 0.
+    - SALE and CANCEL are rejected as manual reasons.
+    - Returns 400 if the stock would go below zero, 404 for an unknown product.
+  - New `GET /products/{id}/stock-movements`: newest first, with `orderId`/`subOrderId`.
+  - New `GET /products/low-stock?threshold=5`: active products at or below the threshold.
+  - **Removed** `PUT /products/stock/{id}/{stock}`. `PUT /products/{id}` now ignores `stock`.
+- **DB:** only the new `stock_movements` table. Nothing to drop.
+- **Postman:** new **Inventory** collection. In **Products**, delete "Update Product Stock" (the endpoint is gone); the `stock` field in "Update Product" is now ignored.
+- Not enforced yet: stock adjustments are open to CASHIER, which comes with feature/auth.
+- Tests: 43/43 pass. New `InventoryServiceTest` (10) and `ProductServiceTest` (2). `OrderServiceTest` (17) now checks stock through `InventoryService`.
+
 ## feature/cash-session (2026-11-06)
 - **Cash session (corte de caja):** new `CashSession` entity (`cash_sessions` table). Only one can be OPEN at a time.
   - `POST /sessions/open {openingCash}`: 201. Returns 400 if a session is already open.
