@@ -24,6 +24,7 @@ import static org.mockito.Mockito.*;
 class TransactionServiceTest {
 
     @Mock MoneyTransactionRepository moneyTransactionRepository;
+    @Mock CashSessionService cashSessionService;
     @InjectMocks TransactionService transactionService;
 
     private OutcomeRequestDTO outcome(TransactionCategory category, PaymentMethod method) {
@@ -32,6 +33,8 @@ class TransactionServiceTest {
 
     @Test
     void outcomeIsSavedAsOutAndDefaultsToCash() {
+        CashSession session = new CashSession();
+        when(cashSessionService.requireOpen()).thenReturn(session);
         when(moneyTransactionRepository.save(any(MoneyTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TransactionResponseDTO res = transactionService.registerOutcome(outcome(TransactionCategory.SUPPLIES, null));
@@ -42,6 +45,7 @@ class TransactionServiceTest {
         assertEquals(PaymentMethod.CASH, saved.getValue().getPaymentMethod());
         assertEquals("Bolillos y chile", saved.getValue().getDescription());
         assertNull(saved.getValue().getSubOrder());
+        assertSame(session, saved.getValue().getSession());
         assertEquals(TransactionCategory.SUPPLIES, res.getCategory());
     }
 
@@ -55,6 +59,13 @@ class TransactionServiceTest {
     void saleCategoryIsRejectedAsOutcome() {
         assertThrows(HttpClientErrorException.class, () -> transactionService.registerOutcome(outcome(TransactionCategory.SALE, null)));
         verifyNoInteractions(moneyTransactionRepository);
+    }
+
+    @Test
+    void outcomeWithoutOpenSessionIsRejected() {
+        when(cashSessionService.requireOpen()).thenThrow(new HttpClientErrorException(org.springframework.http.HttpStatus.BAD_REQUEST, "No open cash session"));
+        assertThrows(HttpClientErrorException.class, () -> transactionService.registerOutcome(outcome(TransactionCategory.SUPPLIES, null)));
+        verify(moneyTransactionRepository, never()).save(any());
     }
 
     @Test

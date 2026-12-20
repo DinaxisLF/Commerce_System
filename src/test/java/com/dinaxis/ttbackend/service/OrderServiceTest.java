@@ -27,8 +27,10 @@ class OrderServiceTest {
     @Mock OrderRepository orderRepository;
     @Mock ProductRepository productRepository;
     @Mock MoneyTransactionRepository moneyTransactionRepository;
+    @Mock CashSessionService cashSessionService;
     @InjectMocks OrderService orderService;
 
+    CashSession session = new CashSession();
     Product torta;
     Order order;
     SubOrder sub1, sub2;
@@ -44,6 +46,7 @@ class OrderServiceTest {
         order.addSubOrder(sub2);
         order.setTotalAmount(new BigDecimal("255.00"));
         lenient().when(orderRepository.findById(1)).thenReturn(Optional.of(order)); // createOrder tests don't look orders up
+        lenient().when(cashSessionService.requireOpen()).thenReturn(session);
     }
 
     private SubOrder subOrder(int id, int qty) {
@@ -143,6 +146,7 @@ class OrderServiceTest {
         assertEquals(PaymentMethod.CASH, sale.getValue().getPaymentMethod());
         assertEquals(0, new BigDecimal("170.00").compareTo(sale.getValue().getAmount()));
         assertSame(sub1, sale.getValue().getSubOrder());
+        assertSame(session, sale.getValue().getSession());
 
         assertEquals(OrderStatus.COMPLETED, res.getStatus());
         assertEquals(0, new BigDecimal("30.00").compareTo(res.getChange()));
@@ -198,6 +202,25 @@ class OrderServiceTest {
 
         HttpClientErrorException ex = assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 3)));
         assertEquals(400, ex.getStatusCode().value());
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void createOrderAttachesOpenSession() {
+        when(productRepository.findById(1)).thenReturn(Optional.of(torta));
+        when(productRepository.decrementStock(1, 1)).thenReturn(1);
+        orderService.createOrder(orderOf(1, 1));
+
+        ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository).save(saved.capture());
+        assertSame(session, saved.getValue().getSession());
+    }
+
+    @Test
+    void createOrderFailsWithoutOpenSession() {
+        when(cashSessionService.requireOpen()).thenThrow(new HttpClientErrorException(org.springframework.http.HttpStatus.BAD_REQUEST, "No open cash session"));
+        assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 1)));
+        verify(productRepository, never()).decrementStock(anyInt(), anyInt());
         verify(orderRepository, never()).save(any());
     }
 

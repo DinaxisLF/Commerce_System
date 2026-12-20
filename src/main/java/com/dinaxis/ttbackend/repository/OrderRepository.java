@@ -1,5 +1,6 @@
 package com.dinaxis.ttbackend.repository;
 
+import com.dinaxis.ttbackend.model.CashSession;
 import com.dinaxis.ttbackend.model.Order;
 import com.dinaxis.ttbackend.model.OrderStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,5 +12,7 @@ import java.util.List;
 public interface OrderRepository extends JpaRepository<Order, Integer> {
 
     public List<Order> findByStatus(OrderStatus status);
+
+    boolean existsBySessionAndStatus(CashSession session, OrderStatus status);
 
 }

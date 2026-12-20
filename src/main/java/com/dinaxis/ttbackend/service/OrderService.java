@@ -26,9 +26,13 @@ public class OrderService {
     @Autowired
     private MoneyTransactionRepository moneyTransactionRepository;
 
+    @Autowired
+    private CashSessionService cashSessionService;
+
     @Transactional
     public OrderResponseDTO createOrder(OrderRequestDTO newOrder) {
         Order order = new Order();
+        order.setSession(cashSessionService.requireOpen());
         BigDecimal grandTotal = BigDecimal.ZERO;
 
         for(SubOrderDTO subOrder : newOrder.getSubOrders()){
@@ -166,6 +170,7 @@ public class OrderService {
         sale.setAmount(subOrder.getSubtotalAmount());
         sale.setPaymentMethod(method);
         sale.setSubOrder(subOrder);
+        sale.setSession(cashSessionService.requireOpen()); // money only enters an open register
         sale.setDescription("Sale: order " + subOrder.getOrder().getId() + ", sub-order " + subOrder.getId());
         moneyTransactionRepository.save(sale);
     }

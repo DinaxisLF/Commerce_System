@@ -2,6 +2,18 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## feature/cash-session (2026-11-06)
+- **Cash session (corte de caja):** new `CashSession` entity (`cash_sessions` table). Only one can be OPEN at a time.
+  - `POST /sessions/open {openingCash}`: 201. Returns 400 if a session is already open.
+  - `GET /sessions/current`: opening cash, sales and outcomes totals by payment method, and the live `expectedCash` (opening + cash IN − cash OUT). Returns 400 if no session is open.
+  - `POST /sessions/current/close {countedCash, notes?}`: returns 400 while the session has PENDING orders. Stores expected cash, counted cash and `difference` (counted − expected, negative means missing cash).
+  - `GET /sessions` (newest first) and `GET /sessions/{id}` (404 if missing): history.
+- **Requires an open session:** creating an order, completing a sub-order (the sale) and registering an outcome all return 400 "No open cash session" without one. Each record is linked to the session.
+- **DB:** new non-null `session_id` FK on `orders` and `money_transactions`, plus the new `cash_sessions` table. **Drop `sub_order_items`, `sub_orders`, `money_transactions` and `orders` before starting**, because ddl-auto can't add a non-null FK to existing rows.
+- Not enforced yet: open and close are ADMIN only, which comes with feature/auth.
+- **Postman:** new **Sessions** and **Transactions** collections in Tortas Backend. Open a session first or orders and outcomes fail.
+- Tests: 31/31 pass. New `CashSessionServiceTest` has 7, `OrderServiceTest` has 17 (2 new), `TransactionServiceTest` has 7 (1 new).
+
 ## feature/transactions (2026-11-06)
 - **Outcomes:** `POST /transactions/outcomes` with body `{category, amount, paymentMethod?, description}`.
   - Always saved as type OUT. `paymentMethod` defaults to CASH.
