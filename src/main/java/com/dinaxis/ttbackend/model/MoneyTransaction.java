@@ -46,6 +46,13 @@ public class MoneyTransaction {
     @EqualsAndHashCode.Exclude
     private SubOrder subOrder;
 
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "session_id", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private CashSession session;
+
     @Column(nullable = false, name = "created_at")
     private Timestamp createAt = new Timestamp(System.currentTimeMillis());
 

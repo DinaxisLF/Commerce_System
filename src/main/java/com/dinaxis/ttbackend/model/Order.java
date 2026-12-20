@@ -31,6 +31,12 @@ public class Order {
     @Enumerated(EnumType.STRING)
     OrderStatus status = OrderStatus.PENDING;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "session_id", nullable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private CashSession session;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SubOrder> subOrders = new ArrayList<>();
 

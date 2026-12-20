@@ -20,12 +20,17 @@ public class TransactionService {
     @Autowired
     private MoneyTransactionRepository moneyTransactionRepository;
 
+    @Autowired
+    private CashSessionService cashSessionService;
+
     // Money going out of the register. Sales are only created by completing a sub-order.
+    @Transactional
     public TransactionResponseDTO registerOutcome(OutcomeRequestDTO request){
         if(request.getCategory() == TransactionCategory.SALE){
             throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "SALE is not an outcome category, sales are recorded when a sub-order is completed");
         }
         MoneyTransaction outcome = new MoneyTransaction();
+        outcome.setSession(cashSessionService.requireOpen());
         outcome.setType(TransactionType.OUT);
         outcome.setCategory(request.getCategory());
         outcome.setAmount(request.getAmount());
