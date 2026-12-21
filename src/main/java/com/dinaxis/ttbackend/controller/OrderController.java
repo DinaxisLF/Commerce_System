@@ -10,12 +10,14 @@ import com.dinaxis.ttbackend.model.dto.SubOrderStatusRequestDTO;
 import com.dinaxis.ttbackend.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -33,22 +35,18 @@ public class OrderController {
 
     }
 
+    // Defaults to today's orders. Filter by one session or one day, optionally by status.
     @GetMapping("/orders")
-    public ResponseEntity<List<OrderResponseDTO>> getAllOrders(){
-         return new ResponseEntity<List<OrderResponseDTO>>(orderService.getAllOrders(), HttpStatus.OK);
+    public ResponseEntity<List<OrderResponseDTO>> getOrders(
+            @RequestParam(required = false) Integer sessionId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) String status){
+        return new ResponseEntity<>(orderService.getOrders(sessionId, date, status), HttpStatus.OK);
     }
 
     @GetMapping("/orders/{id:[0-9]+}")
     public ResponseEntity<OrderSummaryDTO> getOrderDetail(@PathVariable int id){
         return new ResponseEntity<>(orderService.getOrderDetail(id), HttpStatus.OK);
-    }
-
-    @GetMapping("/orders/status")
-    public ResponseEntity<List<OrderResponseDTO>> getOrdersByStatus(@RequestParam String status){
-
-        List<OrderResponseDTO> ordersByStatus = orderService.getOrdersByStatus(status);
-
-        return new ResponseEntity<List<OrderResponseDTO>>(ordersByStatus, HttpStatus.OK);
     }
 
 

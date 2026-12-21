@@ -16,6 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -241,5 +243,40 @@ class OrderServiceTest {
         when(productRepository.findById(1)).thenReturn(Optional.of(torta));
         assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 1)));
         verifyNoInteractions(inventoryService);
+    }
+
+    @Test
+    void listsOrdersOfOneSessionFilteredByStatus() {
+        Order done = new Order();
+        done.setId(2);
+        done.setStatus(OrderStatus.COMPLETED);
+        when(cashSessionService.findById(7)).thenReturn(session);
+        when(orderRepository.findBySessionOrderByCreateAtDesc(session)).thenReturn(List.of(order, done));
+
+        assertEquals(2, orderService.getOrders(7, null, null).size());
+        List<OrderResponseDTO> pending = orderService.getOrders(7, null, "pending");
+        assertEquals(List.of(1), pending.stream().map(OrderResponseDTO::getOrderId).toList());
+    }
+
+    @Test
+    void listsOneDayFromMidnightToMidnightAndDefaultsToToday() {
+        ArgumentCaptor<Timestamp> from = ArgumentCaptor.forClass(Timestamp.class);
+        ArgumentCaptor<Timestamp> to = ArgumentCaptor.forClass(Timestamp.class);
+        when(orderRepository.findByCreateAtBetweenOrderByCreateAtDesc(from.capture(), to.capture())).thenReturn(List.of(order));
+
+        assertEquals(1, orderService.getOrders(null, LocalDate.of(2026, 12, 20), null).size());
+        assertEquals(Timestamp.valueOf("2026-12-20 00:00:00"), from.getValue());
+        assertEquals(LocalDate.of(2026, 12, 20), to.getValue().toLocalDateTime().toLocalDate());
+
+        orderService.getOrders(null, null, null);
+        assertEquals(LocalDate.now(), from.getValue().toLocalDateTime().toLocalDate());
+        verify(orderRepository, never()).findAll();
+    }
+
+    @Test
+    void rejectsSessionAndDateTogetherAndBadStatus() {
+        assertThrows(HttpClientErrorException.class, () -> orderService.getOrders(1, LocalDate.now(), null));
+        when(orderRepository.findByCreateAtBetweenOrderByCreateAtDesc(any(), any())).thenReturn(List.of());
+        assertThrows(HttpClientErrorException.class, () -> orderService.getOrders(null, null, "nope"));
     }
 }
