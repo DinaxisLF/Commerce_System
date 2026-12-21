@@ -2,6 +2,14 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## fix/products-api (2026-12-21)
+- **Fix: `POST /products` could overwrite an existing product.** It saved the request entity as-is, so a body with `"id": 1` replaced product 1. The id is now cleared before saving, so POST always creates.
+- **Consistent product errors:** `GET`, `PUT` and `DELETE /products/{id}` now return `404 {status, message: "Product not found with id: X"}` instead of an empty body or plain text. `DELETE` now returns the deactivated product as JSON (was the text `Product deactivated`). Removed the unreachable 304 branch.
+- No DB changes. Postman: the Products collection's DELETE now gets JSON back; no request changes needed.
+- Tests: 68/68 (`*ServiceTest,*SecurityTest`), 3 new in `ProductServiceTest`.
+- **Docs:** added `docs/API_REFERENCE.md`: the full API contract for the UI and for AI agents. It covers conventions (money, timestamps, dates, enums, nulls), auth flow and the permission matrix, every error body shape with a parsing snippet, all enums, the DB model per table, business rules, every endpoint (params, validation rules, response JSON from a real run, exact error messages), end-to-end flows, a client checklist and known limitations.
+- `docs/SYSTEM_OVERVIEW.md`: corrected the error-format claim (validation errors are a `{field: message}` map) and linked the reference.
+
 ## feature/orders-by-day-session (2026-12-20)
 - **Orders by day or session:** `GET /orders` now takes optional `sessionId`, `date` (YYYY-MM-DD) and `status`. With no params it returns today's orders; it never returns the whole history anymore.
   - `sessionId` and `date` together → 400. Unknown session → 404. Bad status → 400. Results are newest first.

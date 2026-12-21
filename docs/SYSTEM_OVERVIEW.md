@@ -11,7 +11,7 @@ It answers the questions the owner cares about at the end of the day:
 - What went out (supplies, withdrawals) and who registered it?
 - How much stock is left, and why did it change?
 
-Stack: Spring Boot 4.1 / Java 17, MySQL, stateless JWT auth. All responses are JSON; every error is `{ "status": 400, "message": "..." }`.
+Stack: Spring Boot 4.1 / Java 17, MySQL, stateless JWT auth. All responses are JSON; business errors are `{ "status": 400, "message": "..." }` and field validation errors are a `{ field: message }` map. The full contract (DB model, every endpoint, request/response examples, error messages) is in [`API_REFERENCE.md`](API_REFERENCE.md).
 
 ## 2. Core concepts
 
@@ -186,7 +186,7 @@ The most used screen; optimize for speed at the counter.
 
 ## 5. Implementation notes for the app
 
-- **API client:** one module with base URL from config, auth header, and error parsing of `{status, message}` (show `message` as-is to the user). Note: malformed JSON requests still return Spring's default error body, so fall back to a generic message.
+- **API client:** one module with base URL from config, auth header, and error parsing for every error shape listed in `API_REFERENCE.md` section 2 (show `message` as-is to the user).
 - **Server state:** React Query (TanStack) fits well: invalidate `session/current`, `orders`, `products` after every payment, cancel, adjustment or outcome so totals and stock stay in sync.
 - **Money:** amounts come as numbers with 2 decimals; format as MXN (`Intl.NumberFormat('es-MX', {style:'currency', currency:'MXN'})`). Never trust local math for anything persisted.
 - **Dates:** timestamps are server time; display in local time.
