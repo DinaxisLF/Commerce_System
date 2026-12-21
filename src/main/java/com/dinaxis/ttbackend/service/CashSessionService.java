@@ -79,8 +79,12 @@ public class CashSessionService {
 
     @Transactional(readOnly = true)
     public CashSessionResponseDTO getById(int id){
-        return toResponse(cashSessionRepository.findById(id)
-                .orElseThrow(() -> new HttpClientErrorException(HttpStatus.NOT_FOUND, "Cash session not found with id: " + id)));
+        return toResponse(findById(id));
+    }
+
+    public CashSession findById(int id){
+        return cashSessionRepository.findById(id)
+                .orElseThrow(() -> new HttpClientErrorException(HttpStatus.NOT_FOUND, "Cash session not found with id: " + id));
     }
 
     // Only CASH movements change what should be in the drawer.

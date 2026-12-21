@@ -6,6 +6,7 @@ import com.dinaxis.ttbackend.model.OrderStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
 import java.util.List;
 
 @Repository
@@ -14,5 +15,9 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
     public List<Order> findByStatus(OrderStatus status);
 
     boolean existsBySessionAndStatus(CashSession session, OrderStatus status);
+
+    List<Order> findBySessionOrderByCreateAtDesc(CashSession session);
+
+    List<Order> findByCreateAtBetweenOrderByCreateAtDesc(Timestamp from, Timestamp to);
 
 }

@@ -2,6 +2,15 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## feature/orders-by-day-session (2026-12-20)
+- **Orders by day or session:** `GET /orders` now takes optional `sessionId`, `date` (YYYY-MM-DD) and `status`. With no params it returns today's orders; it never returns the whole history anymore.
+  - `sessionId` and `date` together → 400. Unknown session → 404. Bad status → 400. Results are newest first.
+  - **Removed** `GET /orders/status?status=X`; use `GET /orders?status=X` (scoped to today or a session).
+  - New `CashSessionService.findById` (entity lookup, reused by `getById`); new `OrderRepository` finders by session and by `created_at` range. No DB changes.
+- **Docs:** added `docs/SYSTEM_OVERVIEW.md` (what the backend does, rules, full endpoint table with roles, React Native screen design, known gaps), already reflecting the new order filters.
+- **Postman:** Orders collection rebuilt: bearer `{{token}}` and `{{baseUrl}}`; Get Today's Orders, Today's Orders By Status, By Session, By Date, Session+Date (400), Get Order By ID. Removed its stale Create Order / Update Order Status (CANCELED) requests; that flow lives in SubOrders.
+- Tests: 65/65 (`*ServiceTest,*SecurityTest`), 3 new in `OrderServiceTest`.
+
 ## feature/auth (2026-12-20)
 - **Login:** `POST /auth/login {username, password}` returns `{token, username, role, expiresAt}`. It's the only public endpoint; everything else needs `Authorization: Bearer <token>`.
   - Stateless HS256 JWT built with Spring Security's own Nimbus support (no third-party JWT library). It expires after 12h (`JWT_EXPIRATION_HOURS`).

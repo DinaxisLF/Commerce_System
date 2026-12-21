@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -77,12 +79,22 @@ public class OrderService {
         return toResponse(order);
     }
 
-    public List<OrderResponseDTO> getAllOrders() {
-        return orderRepository.findAll().stream().map(this::toResponse).toList();
-    }
-
-    public List<OrderResponseDTO> getOrdersByStatus(String status) {
-        return orderRepository.findByStatus(parseStatus(status)).stream().map(this::toResponse).toList();
+    // One session's orders, or one day's (today by default). Never the whole history.
+    public List<OrderResponseDTO> getOrders(Integer sessionId, LocalDate date, String status) {
+        if (sessionId != null && date != null) {
+            throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Use either 'sessionId' or 'date', not both");
+        }
+        List<Order> orders;
+        if (sessionId != null) {
+            orders = orderRepository.findBySessionOrderByCreateAtDesc(cashSessionService.findById(sessionId));
+        } else {
+            LocalDate day = date == null ? LocalDate.now() : date;
+            orders = orderRepository.findByCreateAtBetweenOrderByCreateAtDesc(
+                    Timestamp.valueOf(day.atStartOfDay()),
+                    Timestamp.valueOf(day.plusDays(1).atStartOfDay().minusNanos(1000)));
+        }
+        OrderStatus wanted = status == null ? null : parseStatus(status);
+        return orders.stream().filter(o -> wanted == null || o.getStatus() == wanted).map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
