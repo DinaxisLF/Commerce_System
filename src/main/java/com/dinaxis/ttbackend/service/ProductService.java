@@ -39,6 +39,7 @@ public class ProductService {
         return productRepository.findAll();
     }
 
+    @Transactional
     public Product updateProduct(int id, Product product){
         Product existing = getProductById(id);
         existing.setName(product.getName());
@@ -52,6 +53,7 @@ public class ProductService {
     }
 
     // Soft delete: sold products are referenced by sub_order_items, a hard delete would violate the FK.
+    @Transactional
     public Product deleteProduct(int id){
         Product product = getProductById(id);
         product.setActive(false);

@@ -113,7 +113,7 @@ public class OrderService {
     // PENDING -> COMPLETED (all non-canceled sub-orders done) or PENDING -> CANCELED (restores stock).
     @Transactional
     public OrderResponseDTO updateOrderStatus(int orderId, String status){
-        Order order = findOrder(orderId);
+        Order order = findOrderForUpdate(orderId);
         OrderStatus newStatus = parseStatus(status);
         requirePending(order.getStatus(), "Order");
 
@@ -147,7 +147,7 @@ public class OrderService {
     // PENDING -> COMPLETED (takes the payment, records the sale), or PENDING -> CANCELED (restores stock, subtracts the subtotal from the order total).
     @Transactional
     public SubOrderResponseDTO updateSubOrderStatus(int orderId, int subOrderId, SubOrderStatusRequestDTO request){
-        Order order = findOrder(orderId);
+        Order order = findOrderForUpdate(orderId);
         SubOrder subOrder = order.getSubOrders().stream().filter(s -> s.getId() == subOrderId).findFirst()
                 .orElseThrow(() -> new HttpClientErrorException(HttpStatus.NOT_FOUND, "Sub-order " + subOrderId + " not found in order " + orderId));
         OrderStatus newStatus = parseStatus(request.getStatus());
@@ -198,6 +198,11 @@ public class OrderService {
 
     private Order findOrder(int orderId){
         return orderRepository.findById(orderId)
+                .orElseThrow(() -> new HttpClientErrorException(HttpStatus.NOT_FOUND, "Order not found with id: " + orderId));
+    }
+
+    private Order findOrderForUpdate(int orderId){
+        return orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new HttpClientErrorException(HttpStatus.NOT_FOUND, "Order not found with id: " + orderId));
     }
 
