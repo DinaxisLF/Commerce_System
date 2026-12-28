@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -216,6 +217,28 @@ class OrderServiceTest {
 
         HttpClientErrorException ex = assertThrows(HttpClientErrorException.class, () -> orderService.createOrder(orderOf(1, 3)));
         assertEquals(400, ex.getStatusCode().value());
+    }
+
+    @Test
+    void createOrderLocksProductsBeforeSaving() {
+        when(productRepository.findById(1)).thenReturn(Optional.of(torta));
+        orderService.createOrder(orderOf(1, 1));
+
+        InOrder calls = inOrder(productRepository, orderRepository);
+        calls.verify(productRepository).lockAllByIds(List.of(1));
+        calls.verify(orderRepository).save(any());
+    }
+
+    @Test
+    void cancelingLocksProductsBeforeRestoringStock() {
+        orderService.updateSubOrderStatus(1, 1, req("CANCELED", null, null));
+        orderService.updateOrderStatus(1, "CANCELED");
+
+        InOrder calls = inOrder(productRepository, inventoryService);
+        calls.verify(productRepository).lockAllByIds(List.of(1));
+        calls.verify(inventoryService).change(any(), anyInt(), any(), any(), eq(sub1));
+        calls.verify(productRepository).lockAllByIds(List.of(1, 1));
+        calls.verify(inventoryService).change(any(), anyInt(), any(), any(), eq(sub2));
     }
 
     @Test

@@ -41,6 +41,9 @@ public class OrderService {
         order.setSession(cashSessionService.requireOpen());
         order.setCreatedBy(CurrentUser.get());
         BigDecimal grandTotal = BigDecimal.ZERO;
+        // Before the inserts: their foreign keys take shared locks on the products, which would deadlock with another order's stock update.
+        productRepository.lockAllByIds(newOrder.getSubOrders().stream()
+                .flatMap(s -> s.getItems().stream()).map(OrderItemRequestDTO::getProductId).toList());
 
         for(SubOrderDTO subOrder : newOrder.getSubOrders()){
             SubOrder newSubOrder = new SubOrder();
@@ -129,6 +132,7 @@ public class OrderService {
             if(order.getSubOrders().stream().anyMatch(s -> s.getStatus() == OrderStatus.COMPLETED)){
                 throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Order has paid sub-orders, cancel the pending sub-orders and complete the order instead");
             }
+            lockProducts(order.getSubOrders());
             for(SubOrder subOrder : order.getSubOrders()){
                 if(subOrder.getStatus() != OrderStatus.CANCELED){
                     restoreStock(subOrder);
@@ -160,6 +164,7 @@ public class OrderService {
         if(newStatus == OrderStatus.COMPLETED){
             takePayment(subOrder, request);
         }else if(newStatus == OrderStatus.CANCELED){
+            lockProducts(List.of(subOrder));
             restoreStock(subOrder);
             order.setTotalAmount(order.getTotalAmount().subtract(subOrder.getSubtotalAmount()));
         }
@@ -213,6 +218,11 @@ public class OrderService {
         if(current != OrderStatus.PENDING){
             throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, what + " is already " + current + " and cannot be changed");
         }
+    }
+
+    private void lockProducts(List<SubOrder> subOrders){
+        productRepository.lockAllByIds(subOrders.stream()
+                .flatMap(s -> s.getItems().stream()).map(i -> i.getProduct().getId()).toList());
     }
 
     private void restoreStock(SubOrder subOrder){

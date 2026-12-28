@@ -2,6 +2,12 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## fix/order-deadlock (2026-12-28)
+- **Fix: simultaneous orders for the same product often failed with 409.** Inserting the items took shared locks on the products, then the stock update needed exclusive ones, so two orders deadlocked. `createOrder` and both cancels now lock their products first, in id order (`ProductRepository.lockAllByIds`), so they wait for each other instead.
+- No API, DB or Postman changes. The 409 "please retry" response stays as a safety net.
+- Tests: 70/70 (`*ServiceTest,*SecurityTest`), 2 new in `OrderServiceTest`.
+- Also checked over HTTP on a throwaway MySQL, 200 two-product orders sent 6 at a time: before, 109 failed with 409; after, none. Creating and canceling at the same time also had no failures, and stock matched the movement log.
+
 ## fix/products-api (2026-12-21)
 - **Fix: `POST /products` could overwrite an existing product.** It saved the request entity as-is, so a body with `"id": 1` replaced product 1. The id is now cleared before saving, so POST always creates.
 - **Consistent product errors:** `GET`, `PUT` and `DELETE /products/{id}` now return `404 {status, message: "Product not found with id: X"}` instead of an empty body or plain text. `DELETE` now returns the deactivated product as JSON (was the text `Product deactivated`). Removed the unreachable 304 branch.
