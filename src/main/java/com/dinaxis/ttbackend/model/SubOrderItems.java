@@ -8,7 +8,7 @@ import lombok.*;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "sub_order_items")
+@Table(name = "sub_order_items", indexes = @Index(name = "idx_sub_order_items_sub_order_id", columnList = "sub_order_id"))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -122,9 +122,9 @@ Suggested Spanish labels: TORTA "Torta", TACO "Taco", REFRESCO "Bebida"; PENDING
 
 ---
 
-## 4. Data model (MySQL `tortas_db`)
+## 4. Data model (Postgres, schema `pos`)
 
-Money columns are `DECIMAL(10,2)`. Enums are stored as strings. Timestamps are `DATETIME(6)`.
+Money columns are `NUMERIC(10,2)`. Enums are stored as strings with a CHECK constraint. Timestamps are `TIMESTAMP(6)` in UTC.
 
 ```
 app_users 1──* cash_sessions (opened_by, closed_by)
@@ -143,15 +143,15 @@ products 1──* stock_movements *──0..1 sub_orders
 | username | varchar(50) UNIQUE | no | `[A-Za-z0-9._-]`, 3–50 chars |
 | password_hash | varchar(255) | no | BCrypt. Never returned by the API. |
 | role | enum Role | no | |
-| is_active | bit | no | default true |
+| is_active | boolean | no | default true |
 
 ### `cash_sessions`
 | Column | Type | Null | Notes |
 |---|---|:-:|---|
 | id | int PK | no | |
 | status | enum CashSessionStatus | no | Only one `OPEN` row at a time (enforced by the service). |
-| opened_at | datetime | no | |
-| closed_at | datetime | yes | set on close |
+| opened_at | timestamp | no | |
+| closed_at | timestamp | yes | set on close |
 | opening_cash | decimal | no | |
 | expected_cash | decimal | yes | frozen on close; while open the API computes it live |
 | counted_cash | decimal | yes | set on close |
@@ -168,14 +168,14 @@ products 1──* stock_movements *──0..1 sub_orders
 | category | enum Category | yes (API requires it) | |
 | price | decimal | no | > 0 |
 | stock | int | no | ≥ 0, default 0. Only changes through orders and stock adjustments. |
-| is_active | bit | yes | default true. Inactive = soft-deleted. |
+| is_active | boolean | yes | default true. Inactive = soft-deleted. |
 
 ### `orders`
 | Column | Type | Null | Notes |
 |---|---|:-:|---|
 | id | int PK | no | |
 | total_amount | decimal | no | sum of non-canceled sub-order subtotals |
-| created_at | datetime | no | |
+| created_at | timestamp | no | |
 | status | enum OrderStatus | no | default PENDING |
 | session_id | FK cash_sessions | no | the session open when it was created |
 | created_by | FK app_users | no | |
@@ -214,7 +214,7 @@ products 1──* stock_movements *──0..1 sub_orders
 | sub_order_id | FK sub_orders | yes | set for SALE |
 | session_id | FK cash_sessions | no | |
 | created_by | FK app_users | no | |
-| created_at | datetime | no | |
+| created_at | timestamp | no | |
 
 ### `stock_movements`
 | Column | Type | Null | Notes |
@@ -226,7 +226,7 @@ products 1──* stock_movements *──0..1 sub_orders
 | note | varchar(255) | yes | product creation logs `Initial stock` |
 | sub_order_id | FK sub_orders | yes | set for SALE / CANCEL |
 | created_by | FK app_users | no | |
-| created_at | datetime | no | |
+| created_at | timestamp | no | |
 
 ---
 

@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(errorResponse, ex.getStatusCode());
     }
 
-    // Two orders locking the same products in opposite order can deadlock in MySQL; the losing one is rolled back and can be retried.
+    // Two orders locking the same products in opposite order can deadlock in the database; the losing one is rolled back and can be retried.
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<Map<String, Object>> handleLockConflicts(PessimisticLockingFailureException ex) {
         Map<String, Object> errorResponse = new HashMap<>();

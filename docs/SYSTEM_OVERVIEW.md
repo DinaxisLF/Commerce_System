@@ -11,7 +11,7 @@ It answers the questions the owner cares about at the end of the day:
 - What went out (supplies, withdrawals) and who registered it?
 - How much stock is left, and why did it change?
 
-Stack: Spring Boot 4.1 / Java 17, MySQL, stateless JWT auth. All responses are JSON; business errors are `{ "status": 400, "message": "..." }` and field validation errors are a `{ field: message }` map. The full contract (DB model, every endpoint, request/response examples, error messages) is in [`API_REFERENCE.md`](API_REFERENCE.md).
+Stack: Spring Boot 4.1 / Java 17, Postgres (Supabase), stateless JWT auth. All responses are JSON; business errors are `{ "status": 400, "message": "..." }` and field validation errors are a `{ field: message }` map. The full contract (DB model, every endpoint, request/response examples, error messages) is in [`API_REFERENCE.md`](API_REFERENCE.md).
 
 ## 2. Core concepts
 

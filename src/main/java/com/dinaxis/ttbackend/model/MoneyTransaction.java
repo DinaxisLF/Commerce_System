@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 
 @Entity
-@Table(name = "money_transactions")
+@Table(name = "money_transactions", indexes = @Index(name = "idx_money_transactions_session_id", columnList = "session_id"))
 @Data
 @AllArgsConstructor
 @NoArgsConstructor

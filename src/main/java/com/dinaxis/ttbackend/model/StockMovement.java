@@ -7,7 +7,7 @@ import java.sql.Timestamp;
 
 // One row per stock change, so the stock of a product can always be explained.
 @Entity
-@Table(name = "stock_movements")
+@Table(name = "stock_movements", indexes = @Index(name = "idx_stock_movements_product_id", columnList = "product_id"))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
