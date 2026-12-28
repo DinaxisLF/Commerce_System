@@ -2,6 +2,11 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## fix/order-deadlock (2026-12-28)
+- **Fix: simultaneous orders for the same product often failed with 409.** Inserting the items took shared locks on the products, then the stock update needed exclusive ones, so two orders deadlocked. `createOrder` and both cancels now lock their products first, in id order (`ProductRepository.lockAllByIds`), so they wait for each other instead.
+- No API, DB or Postman changes. The 409 "please retry" response stays as a safety net.
+- Tests: 70/70 (`*ServiceTest,*SecurityTest`), 2 new in `OrderServiceTest`.
+- Also checked over HTTP on a throwaway MySQL, 200 two-product orders sent 6 at a time: before, 109 failed with 409; after, none. Creating and canceling at the same time also had no failures, and stock matched the movement log.
 ## fix/concurrent-writes (2026-12-28)
 - **Fix: a sub-order could be charged twice.** Simultaneous status changes on one order (pay, cancel, complete) all read `PENDING` and each went through. `OrderService` now loads the order with `OrderRepository.findByIdForUpdate` (row lock), so they run one after the other and the late one gets the usual 400 "Sub-order is already COMPLETED and cannot be changed".
 - **Fix: editing or deactivating a product could undo a sale's stock change.** The save wrote every column, including the stock read earlier. `Product` is now `@DynamicUpdate` (only changed columns are written), and `updateProduct`/`deleteProduct` are `@Transactional`.
