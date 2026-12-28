@@ -2,6 +2,15 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## feature/shared-stock (2026-12-28)
+- **Products can share stock:** new optional `stockProductId` on products, set on create only. Taco C/Carne can point to Taco Sencillo, so selling 2 of one and 3 of the other takes 5 from the same stock in one transaction. Each keeps its own name and price.
+- **API:** `POST /products` accepts `stockProductId`; every product response includes it, and a linked product's `stock` is the shared stock. Adjustments work from either product, both return the same movement history, and `/products/low-stock` leaves linked products out.
+  - New errors: a linked product can't have its own initial stock (400), can't point to another linked product (400), or to a missing one (404).
+- **DB:** new nullable `products.stock_product_id`, added on startup. Nothing to drop.
+- **Postman:** no required changes. To create a linked product, add `stockProductId` to "Create Product".
+- **UI:** the work for the app is in `docs/SHARED_STOCK_UI.md`. The cart must count linked products together.
+- Tests: 73/73 (`*ServiceTest,*SecurityTest`), 3 new. Also checked over HTTP on a throwaway Postgres 17: upgrading an existing database, the 2 + 3 order, rejecting it whole with 4 left, canceling, and 200 mixed orders sent 6 at a time (no failures, exact stock).
+
 ## feature/supabase-postgres (2026-12-28)
 - **Database moved from MySQL to Postgres on Supabase** (`Tortas_DB`). Only the driver, config and indexes changed; ids, enums, money, queries and locks are the same.
 - **Private schema:** tables live in `pos` (created on startup), not `public`, where Supabase's public API roles would get full access, including password hashes.

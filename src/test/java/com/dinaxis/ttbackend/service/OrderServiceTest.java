@@ -44,7 +44,7 @@ class OrderServiceTest {
     @BeforeEach
     void setUp() {
         cashier = TestAuth.loginAs(2, "maria", Role.CASHIER);
-        torta = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true);
+        torta = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true, null, null);
         order = new Order();
         order.setId(1);
         sub1 = subOrder(1, 2);

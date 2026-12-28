@@ -27,7 +27,7 @@ class ProductServiceTest {
     @Test
     void createLogsInitialStockAndDefaultsMissingStockToZero() {
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-        Product p = new Product(null, "Coca-Cola", Category.REFRESCO, new BigDecimal("30.00"), null, true);
+        Product p = new Product(null, "Coca-Cola", Category.REFRESCO, new BigDecimal("30.00"), null, true, null, null);
 
         Product saved = productService.createProduct(p);
 
@@ -36,12 +36,43 @@ class ProductServiceTest {
     }
 
     @Test
+    void createLinkedProductUsesTheSharedStock() {
+        Product sencillo = new Product(5, "Taco Sencillo", Category.TACO, new BigDecimal("20.00"), 40, true, null, null);
+        when(productRepository.findById(5)).thenReturn(Optional.of(sencillo));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Product saved = productService.createProduct(new Product(null, "Taco C/Carne", Category.TACO, new BigDecimal("30.00"), null, true, 5, null));
+
+        assertEquals(5, saved.getStockProductId());
+        assertEquals(40, saved.getStock());
+    }
+
+    @Test
+    void createRejectsBadStockLinks() {
+        Product sencillo = new Product(5, "Taco Sencillo", Category.TACO, new BigDecimal("20.00"), 40, true, null, null);
+        Product conCarne = new Product(6, "Taco C/Carne", Category.TACO, new BigDecimal("30.00"), 0, true, 5, sencillo);
+        when(productRepository.findById(5)).thenReturn(Optional.of(sencillo));
+        when(productRepository.findById(6)).thenReturn(Optional.of(conCarne));
+        when(productRepository.findById(99)).thenReturn(Optional.empty());
+        BigDecimal price = new BigDecimal("30.00");
+
+        assertEquals(400, statusOf(new Product(null, "Own stock", Category.TACO, price, 3, true, 5, null)));
+        assertEquals(400, statusOf(new Product(null, "Chained", Category.TACO, price, 0, true, 6, null)));
+        assertEquals(404, statusOf(new Product(null, "Unknown", Category.TACO, price, 0, true, 99, null)));
+        verify(productRepository, never()).save(any());
+    }
+
+    private int statusOf(Product p) {
+        return assertThrows(HttpClientErrorException.class, () -> productService.createProduct(p)).getStatusCode().value();
+    }
+
+    @Test
     void updateIgnoresStock() {
-        Product existing = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true);
+        Product existing = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true, null, null);
         when(productRepository.findById(1)).thenReturn(Optional.of(existing));
         when(productRepository.save(existing)).thenReturn(existing);
 
-        productService.updateProduct(1, new Product(null, "Torta ahogada grande", Category.TORTA, new BigDecimal("95.00"), 999, null));
+        productService.updateProduct(1, new Product(null, "Torta ahogada grande", Category.TORTA, new BigDecimal("95.00"), 999, null, null, null));
 
         assertEquals(10, existing.getStock());
         assertEquals("Torta ahogada grande", existing.getName());
@@ -51,7 +82,7 @@ class ProductServiceTest {
     @Test
     void createIgnoresClientSentIdSoItCannotOverwriteAProduct() {
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
-        Product p = new Product(1, "Intruso", Category.TORTA, new BigDecimal("1.00"), 0, true);
+        Product p = new Product(1, "Intruso", Category.TORTA, new BigDecimal("1.00"), 0, true, null, null);
 
         assertNull(productService.createProduct(p).getId());
     }
@@ -59,7 +90,7 @@ class ProductServiceTest {
     @Test
     void missingProductIs404ForGetUpdateAndDelete() {
         when(productRepository.findById(99)).thenReturn(Optional.empty());
-        Product body = new Product(null, "X", Category.TACO, new BigDecimal("10.00"), null, null);
+        Product body = new Product(null, "X", Category.TACO, new BigDecimal("10.00"), null, null, null, null);
 
         for (Runnable call : new Runnable[]{
                 () -> productService.getProductById(99),
@@ -73,7 +104,7 @@ class ProductServiceTest {
 
     @Test
     void deleteDeactivatesAndReturnsTheProduct() {
-        Product existing = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true);
+        Product existing = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true, null, null);
         when(productRepository.findById(1)).thenReturn(Optional.of(existing));
         when(productRepository.save(existing)).thenReturn(existing);
 

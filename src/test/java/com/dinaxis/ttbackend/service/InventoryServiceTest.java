@@ -35,7 +35,7 @@ class InventoryServiceTest {
     @BeforeEach
     void setUp() {
         cashier = TestAuth.loginAs(2, "maria", Role.CASHIER);
-        torta = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true);
+        torta = new Product(1, "Torta ahogada", Category.TORTA, new BigDecimal("85.00"), 10, true, null, null);
         lenient().when(productRepository.findById(1)).thenReturn(Optional.of(torta));
         lenient().when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -64,6 +64,20 @@ class InventoryServiceTest {
         assertSame(sub, m.getSubOrder());
         assertSame(cashier, m.getCreatedBy());
         verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void linkedProductTakesStockFromTheSharedProduct() {
+        Product conCarne = new Product(2, "Torta especial", Category.TORTA, new BigDecimal("95.00"), 0, true, 1, torta);
+        when(productRepository.decrementStock(1, 3)).thenReturn(1).thenReturn(0);
+
+        inventoryService.change(conCarne, -3, StockMovementReason.SALE, null, new SubOrder());
+
+        assertSame(torta, savedMovement().getProduct());
+        assertEquals(10, conCarne.getStock()); // shows the shared stock, not its own 0
+        HttpClientErrorException ex = assertThrows(HttpClientErrorException.class,
+                () -> inventoryService.change(conCarne, -3, StockMovementReason.SALE, null, new SubOrder()));
+        assertEquals("Not enough stock for: Torta especial", ex.getStatusText()); // names what the customer ordered
     }
 
     @Test
