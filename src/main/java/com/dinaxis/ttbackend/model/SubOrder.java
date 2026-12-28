@@ -14,7 +14,7 @@ import java.util.List;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "sub_orders")
+@Table(name = "sub_orders", indexes = @Index(name = "idx_sub_orders_order_id", columnList = "order_id"))
 public class SubOrder {
 
     @Id

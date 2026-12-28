@@ -2,6 +2,16 @@
 
 Running log of changes, newest first. One entry per branch: what changed, any API or DB impact, and test status.
 
+## feature/supabase-postgres (2026-12-28)
+- **Database moved from MySQL to Postgres on Supabase** (`Tortas_DB`). Only the driver, config and indexes changed; ids, enums, money, queries and locks are the same.
+- **Private schema:** tables live in `pos` (created on startup), not `public`, where Supabase's public API roles would get full access, including password hashes.
+- **Indexes** on the foreign keys we query by (MySQL created them automatically, Postgres doesn't). Timestamps are stored in UTC.
+- **Config (.env):** `DB_URL` is now required (`jdbc:postgresql://<host>:5432/postgres?sslmode=require`); `DB_USERNAME` defaults to `postgres`.
+- **DB:** starts empty, no MySQL data copied. The first start creates the tables and the first admin.
+- **Postman:** no request changes. Log in again and recreate the test data, since ids restart.
+- **Speed:** each query takes about 70 ms from the dev machine, so a 4-item order takes about 1.7 s, and simultaneous orders sharing a product wait for each other (up to about 5 s with 4 requests at a time). Hosting the backend near the database (`us-west-2`) should fix most of it.
+- Tests: 70/70 (`*ServiceTest,*SecurityTest`). Also checked over HTTP on a temporary Supabase schema: the full order flow, 48 simultaneous orders, 4 simultaneous payments on each of 12 sub-orders (each charged once), and creating while canceling. No deadlocks, and stock matched the movement log.
+
 ## fix/order-deadlock (2026-12-28)
 - **Fix: simultaneous orders for the same product often failed with 409.** Inserting the items took shared locks on the products, then the stock update needed exclusive ones, so two orders deadlocked. `createOrder` and both cancels now lock their products first, in id order (`ProductRepository.lockAllByIds`), so they wait for each other instead.
 - No API, DB or Postman changes. The 409 "please retry" response stays as a safety net.

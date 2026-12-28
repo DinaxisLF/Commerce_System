@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", indexes = @Index(name = "idx_orders_session_id", columnList = "session_id"))
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
