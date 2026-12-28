@@ -1,6 +1,7 @@
 package com.dinaxis.ttbackend.model;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -37,6 +38,20 @@ public class Product {
     private Integer stock = 0;
     @Column(name = "is_active")
     private Boolean active = true;
+    // The product whose stock this one uses (Taco C/Carne uses Taco Sencillo's), null when it has its own. Set on create only.
+    @Column(name = "stock_product_id", updatable = false)
+    private Integer stockProductId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stock_product_id", insertable = false, updatable = false)
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Product stockProduct;
+
+    // The stock available to sell: the shared product's when linked.
+    public Integer getStock() {
+        return stockProduct == null ? stock : stockProduct.getStock();
+    }
 
     @PrePersist
     protected void onCreate() {

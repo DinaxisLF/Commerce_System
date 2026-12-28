@@ -169,6 +169,7 @@ products 1──* stock_movements *──0..1 sub_orders
 | price | decimal | no | > 0 |
 | stock | int | no | ≥ 0, default 0. Only changes through orders and stock adjustments. |
 | is_active | boolean | yes | default true. Inactive = soft-deleted. |
+| stock_product_id | FK products | yes | the product whose stock this one uses; `stock` stays 0 when set |
 
 ### `orders`
 | Column | Type | Null | Notes |
@@ -259,6 +260,7 @@ products 1──* stock_movements *──0..1 sub_orders
 - Stock never goes below 0. Every change writes a `stock_movements` row with the user.
 - Manual adjustments: `RESTOCK` delta > 0, `WASTE` delta < 0, `ADJUSTMENT` any non-zero delta. `SALE`/`CANCEL` are rejected (system-only).
 - `PUT /products/{id}` ignores `stock`. To change stock use stock adjustments.
+- **Shared stock:** a product with `stockProductId` uses that product's stock. Sales, cancels and adjustments of either one change the same stock, and the movement belongs to the product that holds it. The UI work is in [`SHARED_STOCK_UI.md`](SHARED_STOCK_UI.md).
 - Creating a product with `stock > 0` logs a `RESTOCK` movement with note `Initial stock`.
 
 ### 5.4 Money
@@ -386,8 +388,9 @@ Session object:
 
 Product object (the entity itself):
 ```json
-{ "id": 2, "name": "Agua de Horchata", "category": "REFRESCO", "price": 30.00, "stock": 18, "active": true }
+{ "id": 2, "name": "Agua de Horchata", "category": "REFRESCO", "price": 30.00, "stock": 18, "active": true, "stockProductId": null }
 ```
+`stockProductId`: the product whose stock this one uses, or `null` when it has its own. When set, `stock` is already the shared stock.
 
 #### `GET /products` (CASHIER)
 `200`: **all** products, active and inactive, unsorted. Filter `active === true` for the order screen.
@@ -406,12 +409,13 @@ Product object (the entity itself):
 | price | required, ≥ 0.01 |
 | stock | optional, ≥ 0, default 0 (logged as RESTOCK `Initial stock` if > 0) |
 | active | optional, default true |
+| stockProductId | optional, an existing product that holds its own stock. Omit `stock` or send 0 when set. |
 | id | ignored (the server always creates a new product) |
 
-`201`: product.
+`201`: product. Errors: `404 Product not found with id: <id>` (unknown `stockProductId`), `400 A product that shares stock can't have its own initial stock`, `400 <name> already uses another product's stock`.
 
 #### `PUT /products/{id}` (ADMIN)
-Full update of `name`, `category`, `price` (all required, same rules as POST). `active` optional (send `true` to reactivate a deactivated product). `stock` is **ignored**; omit it or send the current value (if sent it must still be ≥ 0).
+Full update of `name`, `category`, `price` (all required, same rules as POST). `active` optional (send `true` to reactivate a deactivated product). `stock` is **ignored**; omit it or send the current value (if sent it must still be ≥ 0). `stockProductId` is **ignored** too: the link is set on create only.
 
 `200`: product. Errors: `404 Product not found with id: <id>`. An `id` in the body is ignored; the path id decides.
 
@@ -444,10 +448,10 @@ Stock movement object:
 `201`: movement. Errors: `404 Product not found with id: <id>`, `400 Delta cannot be zero`, `400 RESTOCK must add stock (positive delta)`, `400 WASTE must remove stock (negative delta)`, `400 SALE is recorded by orders, use RESTOCK, WASTE or ADJUSTMENT` (same for CANCEL), `400 Not enough stock for: <name>` (would go below 0).
 
 #### `GET /products/{id}/stock-movements` (CASHIER)
-`200`: movements of the product, newest first. Errors: `404`.
+`200`: movements of the product, newest first. Products that share stock return the same history. Errors: `404`.
 
 #### `GET /products/low-stock?threshold=5` (CASHIER)
-`threshold` optional, default 5, ≥ 0. `200`: **active** products with `stock ≤ threshold`, lowest stock first (product objects). Errors: `400 Threshold cannot be negative`.
+`threshold` optional, default 5, ≥ 0. `200`: **active** products that hold their own stock (`stockProductId` null) with `stock ≤ threshold`, lowest stock first (product objects). Errors: `400 Threshold cannot be negative`.
 
 ### 6.6 Orders
 

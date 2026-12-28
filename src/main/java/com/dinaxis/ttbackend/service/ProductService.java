@@ -25,8 +25,19 @@ public class ProductService {
         if(newProduct.getStock() == null){
             newProduct.setStock(0);
         }
+        Product stockProduct = null;
+        if(newProduct.getStockProductId() != null){
+            stockProduct = getProductById(newProduct.getStockProductId());
+            if(stockProduct.getStockProductId() != null){
+                throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, stockProduct.getName() + " already uses another product's stock");
+            }
+            if(newProduct.getStock() > 0){
+                throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "A product that shares stock can't have its own initial stock");
+            }
+        }
         Product saved = productRepository.save(newProduct);
         inventoryService.recordInitialStock(saved);
+        saved.setStockProduct(stockProduct); // after recording: from here getStock() is the shared stock
         return saved;
     }
 
@@ -45,7 +56,7 @@ public class ProductService {
         existing.setName(product.getName());
         existing.setCategory(product.getCategory());
         existing.setPrice(product.getPrice());
-        // Stock is ignored here: it only changes through stock adjustments, so every change is logged.
+        // Stock is ignored here: it only changes through stock adjustments, so every change is logged. The stock link can't change either.
         if (product.getActive() != null) {
             existing.setActive(product.getActive());
         }

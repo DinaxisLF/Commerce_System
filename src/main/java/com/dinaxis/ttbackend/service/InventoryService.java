@@ -30,13 +30,14 @@ public class InventoryService {
     // Removing stock only succeeds if enough is left, so two cashiers can't both sell the last unit.
     @Transactional
     public StockMovement change(Product product, int delta, StockMovementReason reason, String note, SubOrder subOrder){
+        Product source = stockSource(product);
         int updated = delta < 0
-                ? productRepository.decrementStock(product.getId(), -delta)
-                : productRepository.incrementStock(product.getId(), delta);
+                ? productRepository.decrementStock(source.getId(), -delta)
+                : productRepository.incrementStock(source.getId(), delta);
         if(updated == 0){
             throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Not enough stock for: " + product.getName());
         }
-        return log(product, delta, reason, note, subOrder);
+        return log(source, delta, reason, note, subOrder);
     }
 
     // A new product's starting stock, already saved with the product.
@@ -69,7 +70,7 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public List<StockMovementResponseDTO> getMovements(int productId){
-        return stockMovementRepository.findByProductOrderByCreateAtDescIdDesc(findProduct(productId))
+        return stockMovementRepository.findByProductOrderByCreateAtDescIdDesc(stockSource(findProduct(productId)))
                 .stream().map(this::toResponse).toList();
     }
 
@@ -77,7 +78,12 @@ public class InventoryService {
         if(threshold < 0){
             throw new HttpClientErrorException(HttpStatus.BAD_REQUEST, "Threshold cannot be negative");
         }
-        return productRepository.findByActiveTrueAndStockLessThanEqualOrderByStockAsc(threshold);
+        return productRepository.findByActiveTrueAndStockProductIdIsNullAndStockLessThanEqualOrderByStockAsc(threshold);
+    }
+
+    // The product that holds the stock: another one when they share it.
+    private static Product stockSource(Product product){
+        return product.getStockProduct() == null ? product : product.getStockProduct();
     }
 
     private StockMovement log(Product product, int delta, StockMovementReason reason, String note, SubOrder subOrder){
