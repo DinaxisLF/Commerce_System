@@ -52,7 +52,8 @@ class OrderServiceTest {
         order.addSubOrder(sub1);
         order.addSubOrder(sub2);
         order.setTotalAmount(new BigDecimal("255.00"));
-        lenient().when(orderRepository.findById(1)).thenReturn(Optional.of(order)); // createOrder tests don't look orders up
+        // Only the locking lookup is stubbed: a status change that reads the order without the lock fails with 404.
+        lenient().when(orderRepository.findByIdForUpdate(1)).thenReturn(Optional.of(order));
         lenient().when(cashSessionService.requireOpen()).thenReturn(session);
     }
 

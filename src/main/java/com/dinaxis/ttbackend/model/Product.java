@@ -8,9 +8,11 @@ import jakarta.validation.constraints.Min;
 import java.math.BigDecimal;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "products")
+@DynamicUpdate // only write changed columns, so editing a product can't overwrite stock changed by a concurrent sale
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

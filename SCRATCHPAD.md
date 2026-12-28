@@ -7,6 +7,12 @@ Running log of changes, newest first. One entry per branch: what changed, any AP
 - No API, DB or Postman changes. The 409 "please retry" response stays as a safety net.
 - Tests: 70/70 (`*ServiceTest,*SecurityTest`), 2 new in `OrderServiceTest`.
 - Also checked over HTTP on a throwaway MySQL, 200 two-product orders sent 6 at a time: before, 109 failed with 409; after, none. Creating and canceling at the same time also had no failures, and stock matched the movement log.
+## fix/concurrent-writes (2026-12-28)
+- **Fix: a sub-order could be charged twice.** Simultaneous status changes on one order (pay, cancel, complete) all read `PENDING` and each went through. `OrderService` now loads the order with `OrderRepository.findByIdForUpdate` (row lock), so they run one after the other and the late one gets the usual 400 "Sub-order is already COMPLETED and cannot be changed".
+- **Fix: editing or deactivating a product could undo a sale's stock change.** The save wrote every column, including the stock read earlier. `Product` is now `@DynamicUpdate` (only changed columns are written), and `updateProduct`/`deleteProduct` are `@Transactional`.
+- No API, DB or Postman changes.
+- Tests: 68/68 (`*ServiceTest,*SecurityTest`). `OrderServiceTest` now only stubs the locking lookup, so a status change without the lock fails.
+- Also checked over HTTP on a throwaway MySQL, 4 simultaneous payments per sub-order: before, 112 of 144 sub-orders were charged 2 or 3 times; after, 154 of 154 were charged once.
 
 ## fix/products-api (2026-12-21)
 - **Fix: `POST /products` could overwrite an existing product.** It saved the request entity as-is, so a body with `"id": 1` replaced product 1. The id is now cleared before saving, so POST always creates.
